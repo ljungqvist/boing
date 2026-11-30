@@ -184,6 +184,16 @@ would wait for an "Open in Boing?" prompt) and reads the result from the app's
 `Documents/boing-file-result.json` (iOS release builds don't log). The app's status lines go to
 `Documents/boing-test-log.txt` meanwhile.
 
+Recording uploads (with consent): a background URLSession in `modules/boing-upload/ios` sends each kept
+jump the way Android's upload service does (clips, session.json, then `/done`; the folder is deleted after
+that), and carries on while the app is suspended or closed: iOS wakes the app in the background to queue
+the next request. No notification, no extra permission. `scripts/test-upload-on-simulator.sh <clip.mp4>`
+tests it against a local stub server (`scripts/upload-stub.py`): it sets `uploadServer` in the app's
+settings.json to `http://localhost:<port>` (only loopback addresses are taken; a launch argument would be
+lost when iOS starts the app in the background) and checks that nothing reached the real server. CI runs
+it after the analysis test. Background URLSessions need a signed app, so the simulator build is signed to
+run locally (`CODE_SIGN_IDENTITY=-`): unsigned, the system's transfer daemon rejects the app.
+
 - The simulator runs MediaPipe on the CPU: its GPU path aborts there. Devices try the GPU first.
 - Not yet tried on a device: the live camera (preview, skeleton overlay, 120/240 fps formats) and
   the GPU path.

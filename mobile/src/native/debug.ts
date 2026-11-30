@@ -4,9 +4,10 @@ import { uniqueId } from "../logic/jumps";
 
 /**
  * Debug recordings: each kept clip of measured jumps gets a folder with the clip and a session.json
- * (diagnostics with pose and motion data), and a `.ready` file once complete. Android's upload
- * service (modules/boing-upload) sends ready folders to the upload server (DEFAULT_SERVER) in the
- * background and deletes them. Kept and sent only with consent (logic/consent.ts).
+ * (diagnostics with pose and motion data), and a `.ready` file once complete. The upload module
+ * (modules/boing-upload: a foreground service on Android, a background URLSession on iOS) sends ready
+ * folders to the upload server (DEFAULT_SERVER) in the background and deletes them. Kept and sent only
+ * with consent (logic/consent.ts).
  */
 
 /** Default server for the recording uploads. */

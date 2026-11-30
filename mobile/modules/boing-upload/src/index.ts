@@ -8,14 +8,15 @@ interface BoingUploadNative {
 const native = requireOptionalNativeModule<BoingUploadNative>("BoingUpload");
 
 /**
- * Starts (or wakes) the Android foreground service that uploads every ready jump folder in `dir`
- * (see android/…/UploadService.kt). Does nothing where there is no native module (iOS, tests).
+ * Starts (or wakes) the upload of every ready jump folder in `dir`: a foreground service on Android
+ * (android/…/UploadService.kt), a background URLSession on iOS (ios/Uploader.swift) that carries on
+ * while the app is suspended or closed. Does nothing where there is no native module (tests).
  */
 export function startUploads(dir: string, server: string, phoneId: string, key: string): void {
   native?.start(dir, server, phoneId, key);
 }
 
-/** Stops the service and any upload in progress. */
+/** Stops the uploads, also any request in progress (consent withdrawn). */
 export function stopUploads(): void {
   native?.stop();
 }

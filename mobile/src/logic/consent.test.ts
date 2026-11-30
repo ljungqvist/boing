@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONSENT_VERSION, consentText, hasConsent, hasRecordedConsent, isPhoneId, keepActive, newPhoneId, shouldAskConsent, uploadFolder } from "./consent";
+import { CONSENT_VERSION, consentText, hasConsent, hasRecordedConsent, isPhoneId, keepActive, newPhoneId, shouldAskConsent, uploadFolder, uploadServerOf } from "./consent";
 
 describe("consent", () => {
   it("makes 12 hex character phone IDs", () => {
@@ -26,6 +26,17 @@ describe("consent", () => {
 
   it("names upload folders by time, then phone", () => {
     expect(uploadFolder("2026-10-24_101500", "0123456789ab")).toBe("2026-10-24_101500_0123456789ab");
+  });
+
+  it("sends to a test server only on this device's loopback address", () => {
+    const real = "https://ljungqvist.info/boing";
+    expect(uploadServerOf({}, real)).toBe(real);
+    expect(uploadServerOf({ uploadServer: "http://localhost:8766" }, real)).toBe("http://localhost:8766");
+    expect(uploadServerOf({ uploadServer: "http://127.0.0.1:8766/x" }, real)).toBe("http://127.0.0.1:8766/x");
+    for (const other of ["https://example.com", "http://localhost.example.com", "http://localhost:8766@example.com",
+      "http://192.168.1.2:8766", "http://localhost:8766?x=1", 42, null]) {
+      expect(uploadServerOf({ uploadServer: other }, real)).toBe(real);
+    }
   });
 
   it("tells that recordings are sent automatically, also over mobile data", () => {

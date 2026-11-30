@@ -19,7 +19,7 @@ import { toFrames } from "./logic/pose";
 import type { Status, Tone } from "./logic/status";
 import { measureVideo, type Measured } from "./logic/video";
 import { nativeAnalyzer } from "./native/analyze";
-import { CONSENT_TITLE, CONSENT_VERSION, PRIVACY_URL, consentText, hasConsent, hasRecordedConsent, isPhoneId, keepActive, newPhoneId, shouldAskConsent } from "./logic/consent";
+import { CONSENT_TITLE, CONSENT_VERSION, PRIVACY_URL, consentText, hasConsent, hasRecordedConsent, isPhoneId, keepActive, newPhoneId, shouldAskConsent, uploadServerOf } from "./logic/consent";
 import { DEFAULT_SERVER, deleteSessions, keptSummary, loadSettings, markReady, requestErase, saveSettings, startUploading, writeSession } from "./native/debug";
 import { maxBrightness } from "./native/brightness";
 import { announce, announceFailure, announceMeasuring } from "./native/feedback";
@@ -147,7 +147,7 @@ function Main() {
       // Only for the "Uploading" notification; the upload runs without it.
       void PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).catch(() => {});
     }
-    startUploading(phoneId);
+    startUploading(phoneId, uploadServerOf(settings, DEFAULT_SERVER));
     const t = setInterval(() => setKept(keptSummary()), 5000);
     return () => clearInterval(t);
   }, [keep, phoneId]);
@@ -402,7 +402,7 @@ function Main() {
               writeSession(id, debugPackage({ ...deviceContext(facing, lastInfo.current), phoneId, consent: settings.consent }, mine, [name]));
               markReady(id);
               setKept(keptSummary());
-              startUploading(phoneId);
+              startUploading(phoneId, uploadServerOf(settings, DEFAULT_SERVER));
             }}
           />
         )}

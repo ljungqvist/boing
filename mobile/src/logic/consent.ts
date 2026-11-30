@@ -92,6 +92,18 @@ export function keepActive(settings: Record<string, unknown>): boolean {
   return settings.keep === true && hasConsent(settings);
 }
 
+/**
+ * The server recordings go to: `fallback` (the real one) unless settings.json has `uploadServer` set to a
+ * plain-HTTP loopback address. Only tests write it (scripts/test-upload-on-simulator.sh, with a local stub
+ * server); the app never does, and nothing else is taken, so it can't send anyone's recordings elsewhere.
+ * It is a setting rather than a launch argument because iOS starts the app again in the background, without
+ * its launch arguments, when an upload ends: a test would then go on against the real server.
+ */
+export function uploadServerOf(settings: Record<string, unknown>, fallback: string): string {
+  const s = settings.uploadServer;
+  return typeof s === "string" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[^?#]*)?$/.test(s) ? s : fallback;
+}
+
 /** The session's folder on the server: start time first (sorts by time), then the phone. */
 export function uploadFolder(sessionId: string, phoneId: string): string {
   return `${sessionId}_${phoneId}`;

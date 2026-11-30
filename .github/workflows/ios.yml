@@ -1,6 +1,7 @@
 # Builds the native app for iOS on a macOS runner and tests it in the iOS simulator:
 # the app analyses two generated test videos (a known 30 cm jump, stored upright and sideways)
-# with the real decoder + MediaPipe path and must measure 30 ± 1.5 cm.
+# with the real decoder + MediaPipe path and must measure 30 ± 1.5 cm. Then the recording uploads
+# (modules/boing-upload) are tested against a local stub server (scripts/test-upload-on-simulator.sh).
 # Also builds an unsigned device app (Boing-unsigned.ipa artifact) for sideloading.
 name: iOS
 
@@ -62,12 +63,14 @@ jobs:
         working-directory: mobile/ios
         run: pod install
 
+      # Signed to run locally (ad hoc, no team): the upload test's background URLSession needs a signed
+      # app; the system's transfer daemon rejects an unsigned one ("does not have a bundle ID").
       - name: Build for the simulator
         working-directory: mobile/ios
         run: |
           xcodebuild -workspace Boing.xcworkspace -scheme Boing -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath ../build/sim ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > ../build-sim.log 2>&1 \
+            -derivedDataPath ../build/sim ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES build > ../build-sim.log 2>&1 \
           || { grep -E "error:|Error:" -A4 ../build-sim.log | head -150; tail -40 ../build-sim.log; exit 1; }
           grep -E "warning:.*(boing-pose|BoingPose)" ../build-sim.log | sort -u | head -50 || true
 
@@ -99,6 +102,10 @@ jobs:
           node scripts/check-test-jump.mjs result-upright.json
           node scripts/check-test-jump.mjs result-rotated.json
 
+      - name: Test the recording uploads in the simulator
+        working-directory: mobile
+        run: scripts/test-upload-on-simulator.sh videos/jump-upright.mp4
+
       - name: Simulator logs
         if: failure()
         working-directory: mobile
@@ -107,7 +114,7 @@ jobs:
           xcrun simctl io "$SIM" screenshot screenshot-failure.png || true
           echo "Screen text:"; swift scripts/ocr.swift screenshot-failure.png || true
           xcrun simctl spawn "$SIM" log show --last 20m --style compact --info --debug \
-            --predicate 'processImagePath CONTAINS "Boing" OR eventMessage CONTAINS "BoingPose"' | tail -200 || true
+            --predicate 'processImagePath CONTAINS "Boing" OR eventMessage CONTAINS "BoingPose" OR eventMessage CONTAINS "boing.upload"' | tail -200 || true
           ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i boing && \
             head -120 ~/Library/Logs/DiagnosticReports/*Boing* || true
 
