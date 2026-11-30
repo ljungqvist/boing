@@ -1,6 +1,7 @@
 # Builds the native app for iOS on a macOS runner and tests it in the iOS simulator:
 # the app analyses two generated test videos (a known 30 cm jump, stored upright and sideways)
-# with the real decoder + MediaPipe path and must measure 30 ± 1.5 cm. Then the recording uploads
+# with the real decoder + MediaPipe path and must measure 30 ± 1.5 cm, and two slowed-down
+# versions (slow motion without a capture rate) that it must refuse. Then the recording uploads
 # (modules/boing-upload) are tested against a local stub server (scripts/test-upload-on-simulator.sh).
 # Also builds an unsigned device app (Boing-unsigned.ipa artifact) for sideloading.
 name: iOS
@@ -101,6 +102,18 @@ jobs:
           xcrun simctl io "$UDID" screenshot screenshot-result.png
           node scripts/check-test-jump.mjs result-upright.json
           node scripts/check-test-jump.mjs result-rotated.json
+
+      # The same jump slowed down 8× and 4× at 30 fps, like a slow-motion clip saved from iPhone Photos (no capture
+      # rate stored): the app must say it looks like slow motion and show no height.
+      - name: Test slow-motion files in the simulator
+        working-directory: mobile
+        run: |
+          for k in 8 4; do
+            echo "::group::jump-slow$k.mp4"
+            SIM=$SIM scripts/analyze-on-simulator.sh videos/jump-slow$k.mp4 420 | tee result-slow$k.json
+            echo "::endgroup::"
+            node scripts/check-test-jump.mjs result-slow$k.json --slow-motion $k
+          done
 
       - name: Test the recording uploads in the simulator
         working-directory: mobile
