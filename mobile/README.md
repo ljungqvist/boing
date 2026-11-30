@@ -179,8 +179,9 @@ scripts/make-test-jump.sh videos   # the CI test videos (needs ffmpeg)
 scripts/analyze-on-simulator.sh videos/jump-upright.mp4   # app installed on a booted simulator
 ```
 
-`analyze-on-simulator.sh` restarts the app with the launch argument `-boingAnalyze <url>` (links
-would wait for an "Open in Boing?" prompt) and reads the result from the app's
+`analyze-on-simulator.sh` copies the video into the app's `Documents` folder, restarts the app with
+the launch argument `-boingAnalyze <path>` (links would wait for an "Open in Boing?" prompt) and reads
+the result from the app's
 `Documents/boing-file-result.json` (iOS release builds don't log). The app's status lines go to
 `Documents/boing-test-log.txt` meanwhile.
 
