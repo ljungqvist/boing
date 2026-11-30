@@ -294,14 +294,20 @@ function Main() {
         (p) => me === run.current && setStatus({ text: `Analysing · ${Math.round(p * 100)} %`, tone: "idle" }),
       );
       if (me !== run.current) return;
-      setFileFps(r.fps);
       reportFile({
-        uri, ms: Date.now() - t0, info: v, timeScale: r.timeScale, fps: r.fps,
+        uri, ms: Date.now() - t0, info: v, timeScale: r.timeScale, fps: r.fps, slowMotion: r.slowMotion,
         jumps: r.jumps.map((m) => ({
           tOff: m.jump.tOff, tOn: m.jump.tOn, h: m.jump.hPrimary, hFlight: m.jump.hFlight, frames: m.jump.airborneFrames,
           fps: m.fps, refined: m.refined, approximate: m.approximate, flags: m.jump.flags,
         })),
       });
+      if (r.slowMotion) {
+        // Slowed down without a stored capture rate (iPhone slow motion saved from Photos): no height measured on its
+        // clock is real, so none is shown, not even with the ignored movements.
+        setStatus({ text: "Slow motion? Not measured", tone: "adjust" });
+        return;
+      }
+      setFileFps(r.fps);
       for (const m of r.jumps) void addResult(m, false);
       const ok = r.jumps.filter((m) => accepted(m.jump));
       const how = r.timeScale < 1 ? ` · slow motion, captured at ${Math.round(v.captureFps)} fps` : ` · ${Math.round(r.fps)} fps`;

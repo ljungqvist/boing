@@ -197,8 +197,11 @@ run locally (`CODE_SIGN_IDENTITY=-`): unsigned, the system's transfer daemon rej
 - The simulator runs MediaPipe on the CPU: its GPU path aborts there. Devices try the GPU first.
 - Not yet tried on a device: the live camera (preview, skeleton overlay, 120/240 fps formats) and
   the GPU path.
-- iPhone slow-motion videos: files store no capture rate (Android does), so a slow-motion export
-  is measured as if it were real time (the flight looks longer: heights far too high).
+- iPhone slow-motion videos: files saved from Photos are already slowed down (≈ 30 fps playback) and
+  store no capture rate (Android's do), so the app can't convert them to real time. A slowed-down jump
+  is longer in the air than any human jump and falls slower than gravity: when a file shows no jump in
+  real time but does at 2×, 4× or 8× speed, the app says "Slow motion? Not measured" and shows no
+  height.
 
 ## Frame rates
 

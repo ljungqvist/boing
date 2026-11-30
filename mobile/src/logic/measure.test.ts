@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Jump } from "../../../src/analysis/jumps";
-import { accepted, closestJump, frameRate, jumpWindows, refinable, summarize, timeScaleOf, uniqueJumps } from "./measure";
+import { syntheticFrames } from "../../../src/analysis/synthetic";
+import {
+  accepted, closestJump, frameRate, jumpsIn, jumpWindows, MAX_HUMAN_FLIGHT, refinable, slowMotionFactor, summarize, timeScaleOf,
+  uniqueJumps,
+} from "./measure";
 
 const jump = (tOff: number, tOn = tOff + 0.4, flags: Jump["flags"] = []) => ({ tOff, tOn, flags }) as Jump;
 
@@ -44,6 +48,47 @@ describe("timeScaleOf", () => {
     const times = Array.from({ length: 100 }, (_, i) => i / 30);
     expect(timeScaleOf(240, 30, times)).toBeCloseTo(0.125);
     expect(timeScaleOf(60, 60, times.map((t) => t / 2))).toBe(1);
+  });
+});
+
+describe("accepted: flight time", () => {
+  it("never accepts a flight longer than a human jump can have", () => {
+    expect(accepted(jump(0, MAX_HUMAN_FLIGHT))).toBe(true);
+    expect(accepted(jump(0, MAX_HUMAN_FLIGHT + 0.01))).toBe(false);
+    // ≈ 1.2–1.3 m, the best vertical jumps, is ≈ 1 s in the air.
+    expect(MAX_HUMAN_FLIGHT).toBeGreaterThan(Math.sqrt((8 * 1.3) / 9.81));
+  });
+});
+
+describe("slowMotionFactor", () => {
+  /** Frames of a file whose clock runs `slow` times slower than real time, as analysed (file times). */
+  const file = (slow: number, height = 0.3, fps = 30) => {
+    const v = syntheticFrames({ fps, duration: 4 * slow, slowMotion: slow, seed: 7, jumps: [{ tTakeoff: 1.5, height }] });
+    return { frames: v.frames, size: { width: v.width, height: v.height } };
+  };
+
+  it("finds no jump in a slowed-down file in real time", () => {
+    // 8×: ≈ 4 s in the air; 4×: ≈ 2 s; 2×: ≈ 1 s but falling at a quarter of gravity.
+    for (const k of [2, 4, 8]) {
+      const f = file(k);
+      expect(jumpsIn(f.frames, f.size).filter(accepted)).toEqual([]);
+    }
+  });
+
+  it("tells how many times slowed down a file looks", () => {
+    for (const k of [2, 4, 8]) {
+      const f = file(k);
+      expect(slowMotionFactor(f.frames, f.size)).toBe(k);
+    }
+    const small = file(4, 0.1); // 1.1 s in the air at 4×: short enough, but gravity reads 1/16
+    expect(slowMotionFactor(small.frames, small.size)).toBe(4);
+  });
+
+  it("doesn't take a real-time file for slow motion", () => {
+    const f = file(1, 0.4, 60);
+    expect(jumpsIn(f.frames, f.size).filter(accepted)).toHaveLength(1);
+    const still = syntheticFrames({ fps: 30, duration: 10, seed: 8, jumps: [] });
+    expect(slowMotionFactor(still.frames, { width: still.width, height: still.height })).toBeNull();
   });
 });
 

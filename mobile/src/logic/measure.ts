@@ -30,7 +30,35 @@ export const NOTE_TEXT: Partial<Record<JumpFlag, string>> = {
   "camera-moved": "The camera moved during this jump; the result may be less accurate.",
 };
 
-export const accepted = (j: Jump) => !j.flags.some((f) => REJECT.includes(f));
+/**
+ * Longest flight a human jump can have, seconds. The best vertical jumps (≈ 1.2–1.3 m) are ≈ 1 s in the air; 1.2 s is
+ * ≈ 1.77 m from the flight time, a third above that, with room for the edges being off by a frame or two. Longer means
+ * the video's clock runs slow (slow motion), never a real jump. (findJumps already skips longer airborne runs.)
+ */
+export const MAX_HUMAN_FLIGHT = 1.2;
+
+export const accepted = (j: Jump) => !j.flags.some((f) => REJECT.includes(f)) && j.tOn - j.tOff <= MAX_HUMAN_FLIGHT;
+
+/**
+ * Slow-motion factors a video file is tried at when it shows no jump in real time: 60, 120 and 240 fps played back at
+ * 30 fps.
+ */
+export const SLOW_FACTORS = [2, 4, 8];
+
+/**
+ * How many times slowed down a video file looks (a factor of SLOW_FACTORS), or null. For files that show no accepted
+ * jump in real time: a slowed-down jump is too long in the air for a human and falls far slower than gravity, so it
+ * isn't found at all. If the same frames sped up show an accepted jump (flight and gravity plausible), the file is slow
+ * motion. iPhone slow-motion videos saved from Photos store no capture rate (Android's do, see timeScaleOf), so this
+ * is how the app notices them.
+ */
+export function slowMotionFactor(frames: PoseFrame[], size: Size): number | null {
+  for (const k of SLOW_FACTORS) {
+    const fast = frames.map((f) => ({ t: f.t / k, lm: f.lm }));
+    if (jumpsIn(fast, size).some(accepted)) return k;
+  }
+  return null;
+}
 
 /**
  * Live jumps worth measuring again: accepted ones, and ones rejected only for what more frames can
