@@ -201,7 +201,7 @@ run locally (`CODE_SIGN_IDENTITY=-`): unsigned, the system's transfer daemon rej
 - iPhone slow-motion videos: files saved from Photos are already slowed down (≈ 30 fps playback) and
   store no capture rate (Android's do), so the app can't convert them to real time. A slowed-down jump
   is longer in the air than any human jump and falls slower than gravity: when a file shows no jump in
-  real time but does at 2×, 4× or 8× speed, the app says "Slow motion? Not measured" and shows no
+  real time but does at 4× or 8× speed, the app says "Slow motion? Not measured" and shows no
   height.
 
 ## Frame rates

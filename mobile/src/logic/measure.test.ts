@@ -81,12 +81,20 @@ describe("slowMotionFactor", () => {
   });
 
   it("tells how many times slowed down a file looks", () => {
-    for (const k of [2, 4, 8]) {
+    for (const k of [4, 8]) {
       const f = file(k);
       expect(slowMotionFactor(f.frames, f.size)).toBe(k);
     }
     const small = file(4, 0.1); // 1.1 s in the air at 4×: short enough, but gravity reads 1/16
     expect(slowMotionFactor(small.frames, small.size)).toBe(4);
+  });
+
+  it("doesn't take a real-time movement rejected for low gravity for slow motion", () => {
+    // Falls at a quarter of gravity, like a 2× slow-motion jump or a real-time hop read with tracking lag: it stays a
+    // rejected movement with its reason, not "slow motion".
+    const f = file(2);
+    expect(jumpsIn(f.frames, f.size).map((j) => j.flags)).toEqual([["g-implausible"]]);
+    expect(slowMotionFactor(f.frames, f.size)).toBeNull();
   });
 
   it("doesn't take a real-time file for slow motion", () => {

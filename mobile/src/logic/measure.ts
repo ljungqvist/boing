@@ -36,10 +36,12 @@ export { MAX_HUMAN_FLIGHT };
 export const accepted = (j: Jump) => !j.flags.some((f) => REJECT.includes(f));
 
 /**
- * Slow-motion factors a video file is tried at when it shows no jump in real time: 60, 120 and 240 fps played back at
- * 30 fps.
+ * Slow-motion factors a video file is tried at when it shows no jump in real time: 120 and 240 fps (iPhone slow motion)
+ * played back at 30 fps. Not 2×: at 2× gravity reads a quarter of g in real time, and real-time movements read that
+ * low too (tracking lag, a soft hop), so a rejected real-time movement would be taken for slow motion and lose its
+ * ignored-list reason. At 4× and 8× real-time gravity reads below g/8, which no real-time free fall does.
  */
-export const SLOW_FACTORS = [2, 4, 8];
+export const SLOW_FACTORS = [4, 8];
 
 /**
  * How many times slowed down a video file looks (a factor of SLOW_FACTORS), or null. For files that show no accepted
