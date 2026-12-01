@@ -92,5 +92,23 @@ describe("measureVideo", () => {
     expect(r.jumps.filter((m) => accepted(m.jump))).toHaveLength(1);
     expect(r.jumps[0].jump.hFlight).toBeCloseTo(0.2, 1);
     expect(r.jumps[0].fps).toBeGreaterThan(200);
+    expect(r.slowMotion).toBeNull();
+  });
+
+  it("notices slow motion without a capture rate (iPhone slow motion saved from Photos)", async () => {
+    for (const k of [4, 8]) {
+      const f = fakeFile({ fps: 30, duration: 5 * k, slowMotion: k, seed: 3, jumps: [{ tTakeoff: 2, height: 0.3 }] });
+      const r = await measureVideo({ duration: f.duration, fps: f.fps, captureFps: 0 }, f.analyze);
+      expect(r.timeScale).toBe(1);
+      expect(r.jumps.filter((m) => accepted(m.jump))).toEqual([]);
+      expect(r.slowMotion).toBe(k);
+    }
+  });
+
+  it("doesn't take a real-time file for slow motion", async () => {
+    const f = fakeFile({ fps: 60, duration: 6, seed: 5, jumps: [{ tTakeoff: 2.5, height: 0.3 }] });
+    const r = await measureVideo({ duration: f.duration, fps: f.fps, captureFps: 0 }, f.analyze);
+    expect(r.jumps.filter((m) => accepted(m.jump))).toHaveLength(1);
+    expect(r.slowMotion).toBeNull();
   });
 });

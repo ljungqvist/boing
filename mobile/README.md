@@ -179,8 +179,9 @@ scripts/make-test-jump.sh videos   # the CI test videos (needs ffmpeg)
 scripts/analyze-on-simulator.sh videos/jump-upright.mp4   # app installed on a booted simulator
 ```
 
-`analyze-on-simulator.sh` restarts the app with the launch argument `-boingAnalyze <url>` (links
-would wait for an "Open in Boing?" prompt) and reads the result from the app's
+`analyze-on-simulator.sh` copies the video into the app's `Documents` folder, restarts the app with
+the launch argument `-boingAnalyze <path>` (links would wait for an "Open in Boing?" prompt) and reads
+the result from the app's
 `Documents/boing-file-result.json` (iOS release builds don't log). The app's status lines go to
 `Documents/boing-test-log.txt` meanwhile.
 
@@ -197,8 +198,11 @@ run locally (`CODE_SIGN_IDENTITY=-`): unsigned, the system's transfer daemon rej
 - The simulator runs MediaPipe on the CPU: its GPU path aborts there. Devices try the GPU first.
 - Not yet tried on a device: the live camera (preview, skeleton overlay, 120/240 fps formats) and
   the GPU path.
-- iPhone slow-motion videos: files store no capture rate (Android does), so a slow-motion export
-  is measured as if it were real time (the flight looks longer: heights far too high).
+- iPhone slow-motion videos: files saved from Photos are already slowed down (≈ 30 fps playback) and
+  store no capture rate (Android's do), so the app can't convert them to real time. A slowed-down jump
+  is longer in the air than any human jump and falls slower than gravity: when a file shows no jump in
+  real time but does at 4× or 8× speed, the app says "Slow motion? Not measured" and shows no
+  height.
 
 ## Frame rates
 
