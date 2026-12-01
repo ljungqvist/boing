@@ -294,22 +294,26 @@ function Main() {
         (p) => me === run.current && setStatus({ text: `Analysing · ${Math.round(p * 100)} %`, tone: "idle" }),
       );
       if (me !== run.current) return;
+      // What goes on screen. Slowed down without a stored capture rate (iPhone slow motion saved from Photos): no
+      // height measured on its clock is real, so none is shown, not even with the ignored movements.
+      const listed = r.slowMotion ? [] : r.jumps;
+      const ok = listed.filter((m) => accepted(m.jump));
       reportFile({
         uri, ms: Date.now() - t0, info: v, timeScale: r.timeScale, fps: r.fps, slowMotion: r.slowMotion,
         jumps: r.jumps.map((m) => ({
           tOff: m.jump.tOff, tOn: m.jump.tOn, h: m.jump.hPrimary, hFlight: m.jump.hFlight, frames: m.jump.airborneFrames,
-          fps: m.fps, refined: m.refined, approximate: m.approximate, flags: m.jump.flags,
+          fps: m.fps, refined: m.refined, approximate: m.approximate, flags: m.jump.flags, accepted: accepted(m.jump),
         })),
+        // The heights shown as results, and how many movements are in the ignored list.
+        shown: ok.map((m) => m.jump.hPrimary),
+        ignored: listed.length - ok.length,
       });
       if (r.slowMotion) {
-        // Slowed down without a stored capture rate (iPhone slow motion saved from Photos): no height measured on its
-        // clock is real, so none is shown, not even with the ignored movements.
         setStatus({ text: "Slow motion? Not measured", tone: "adjust" });
         return;
       }
       setFileFps(r.fps);
-      for (const m of r.jumps) void addResult(m, false);
-      const ok = r.jumps.filter((m) => accepted(m.jump));
+      for (const m of listed) void addResult(m, false);
       const how = r.timeScale < 1 ? ` · slow motion, captured at ${Math.round(v.captureFps)} fps` : ` · ${Math.round(r.fps)} fps`;
       setStatus({ text: `${ok.length} jump${ok.length === 1 ? "" : "s"} found${how}`, tone: ok.length ? "ready" : "idle" });
       if (ok.length) showFlash({ text: cm(Math.max(...ok.map((m) => m.jump.hPrimary))), measuring: false });
