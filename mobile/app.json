@@ -13,6 +13,7 @@
       "supportsTablet": true,
       "deploymentTarget": "16.4",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Boing films your jump to measure its height.",
         "UISupportedInterfaceOrientations~ipad": [
           "UIInterfaceOrientationPortrait",
