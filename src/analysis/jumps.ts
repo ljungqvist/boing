@@ -76,6 +76,12 @@ const MAX_HEIGHT_RATIO = 2;
  * 16 cm jump; normal jumps stay below ≈ 1.15 at 30 fps.
  */
 const MAX_RISE_OVER_FLIGHT = 1.2;
+/**
+ * Longest flight a human jump can have, seconds. The best vertical jumps (≈ 1.2–1.3 m) are ≈ 1 s in the air; 1.2 s is
+ * ≈ 1.77 m from the flight time, a third above that, with room for the edges being off by a frame or two. Longer means
+ * the video's clock runs slow (slow motion), never a real jump: such airborne runs are skipped.
+ */
+export const MAX_HUMAN_FLIGHT = 1.2;
 
 export function findJumps(s: Signals, opts: JumpOptions = {}): Jump[] {
   const g = opts.g ?? 9.81;
@@ -106,7 +112,7 @@ export function findJumps(s: Signals, opts: JumpOptions = {}): Jump[] {
   const jumps: Jump[] = [];
   for (const [i0, i1] of runs) {
     const dur = s.t[i1] - s.t[i0];
-    if (dur < 0.1 || dur > 1.2) continue;
+    if (dur < 0.1 || dur > MAX_HUMAN_FLIGHT) continue;
     const idx = range(i0, i1).filter((i) => Number.isFinite(s.toe[i]) && Number.isFinite(s.hip[i]));
     if (idx.length < 5) continue;
 

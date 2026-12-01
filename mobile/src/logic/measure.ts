@@ -1,4 +1,4 @@
-import { findJumps, type Jump, type JumpFlag } from "../../../src/analysis/jumps";
+import { findJumps, MAX_HUMAN_FLIGHT, type Jump, type JumpFlag } from "../../../src/analysis/jumps";
 import { slowMotionTimeScale } from "../../../src/media/mp4meta";
 import { toSignals } from "../../../src/analysis/signals";
 import type { PoseFrame } from "../../../src/analysis/types";
@@ -30,12 +30,7 @@ export const NOTE_TEXT: Partial<Record<JumpFlag, string>> = {
   "camera-moved": "The camera moved during this jump; the result may be less accurate.",
 };
 
-/**
- * Longest flight a human jump can have, seconds. The best vertical jumps (≈ 1.2–1.3 m) are ≈ 1 s in the air; 1.2 s is
- * ≈ 1.77 m from the flight time, a third above that, with room for the edges being off by a frame or two. Longer means
- * the video's clock runs slow (slow motion), never a real jump. (findJumps already skips longer airborne runs.)
- */
-export const MAX_HUMAN_FLIGHT = 1.2;
+export { MAX_HUMAN_FLIGHT };
 
 export const accepted = (j: Jump) => !j.flags.some((f) => REJECT.includes(f)) && j.tOn - j.tOff <= MAX_HUMAN_FLIGHT;
 
@@ -81,7 +76,10 @@ export const PAD = 0.3;
 /** … or this much once the recording's clock shift is known (learned, or remembered for the camera): what's left is
  * the live analysis's own error, ≈ ±0.05 s at 60 fps. */
 export const PAD_SHORT = 0.1;
-/** Longer in the air isn't a jump (≈ 1.2 m): not worth re-measuring, it only blocks the app. */
+/**
+ * Live jumps longer in the air (≈ 1.2 m) aren't measured again. Stricter than MAX_HUMAN_FLIGHT, which says what a
+ * human can do at all: this one is about cost, since a re-measurement of an unlikely jump only blocks the app.
+ */
 export const MAX_FLIGHT = 1;
 /** Allowed takeoff mismatch between the live and the re-measured jump (seconds). */
 export const MATCH = 0.5;
