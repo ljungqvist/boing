@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Jump } from "../../../src/analysis/jumps";
 import { syntheticFrames } from "../../../src/analysis/synthetic";
 import {
-  accepted, closestJump, frameRate, jumpsIn, jumpWindows, MAX_HUMAN_FLIGHT, refinable, slowMotionFactor, summarize, timeScaleOf,
-  uniqueJumps,
+  accepted, closestJump, frameRate, jumpsIn, jumpWindows, MAX_HUMAN_FLIGHT, refinable, REJECT_TEXT, slowMotionFactor, summarize,
+  timeScaleOf, uniqueJumps,
 } from "./measure";
 
 const jump = (tOff: number, tOn = tOff + 0.4, flags: Jump["flags"] = []) => ({ tOff, tOn, flags }) as Jump;
@@ -52,9 +52,14 @@ describe("timeScaleOf", () => {
 });
 
 describe("accepted: flight time", () => {
-  it("never accepts a flight longer than a human jump can have", () => {
-    expect(accepted(jump(0, MAX_HUMAN_FLIGHT))).toBe(true);
-    expect(accepted(jump(0, MAX_HUMAN_FLIGHT + 0.01))).toBe(false);
+  it("never accepts a flight longer than a human jump can have, and says why", () => {
+    // 1.85 m: the airborne run is under 1.2 s, the fitted edges ≈ 1.21 s apart.
+    const v = syntheticFrames({ fps: 30, duration: 4, seed: 7, jumps: [{ tTakeoff: 1.5, height: 1.85 }] });
+    const [j] = jumpsIn(v.frames, { width: v.width, height: v.height });
+    expect(j.tOn - j.tOff).toBeGreaterThan(MAX_HUMAN_FLIGHT);
+    expect(j.flags).toContain("too-long");
+    expect(accepted(j)).toBe(false);
+    expect(REJECT_TEXT["too-long"]).toBeTruthy();
     // ≈ 1.2–1.3 m, the best vertical jumps, is ≈ 1 s in the air.
     expect(MAX_HUMAN_FLIGHT).toBeGreaterThan(Math.sqrt((8 * 1.3) / 9.81));
   });

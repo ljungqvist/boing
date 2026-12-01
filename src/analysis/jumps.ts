@@ -23,6 +23,7 @@ export type JumpFlag =
   | "camera-moved"    // floor line differs before and after the jump
   | "out-of-view"     // hips or feet left the picture, or the person was lost in the flight: too close?
   | "inconsistent"     // takeoff→apex and flight-time heights can't be one flight (or the apex comes too late)
+  | "too-long"        // longer in the air than MAX_HUMAN_FLIGHT (the fitted edges; the airborne run itself was shorter)
   | "toe-plateau";     // note: feet pulled up in the air; edges taken along the hips instead of the toe curve
 
 export interface Jump {
@@ -79,7 +80,8 @@ const MAX_RISE_OVER_FLIGHT = 1.2;
 /**
  * Longest flight a human jump can have, seconds. The best vertical jumps (≈ 1.2–1.3 m) are ≈ 1 s in the air; 1.2 s is
  * ≈ 1.77 m from the flight time, a third above that, with room for the edges being off by a frame or two. Longer means
- * the video's clock runs slow (slow motion), never a real jump: such airborne runs are skipped.
+ * the video's clock runs slow (slow motion), never a real jump: such airborne runs are skipped, and a jump whose fitted
+ * edges are further apart than this is flagged "too-long".
  */
 export const MAX_HUMAN_FLIGHT = 1.2;
 
@@ -183,6 +185,7 @@ export function findJumps(s: Signals, opts: JumpOptions = {}): Jump[] {
     else if (Math.max(j.hipRmsRel, j.toeRmsRel) > POOR_FIT) j.flags.push("poor-fit");
     if (Math.abs(hRise - hFlight) > 0.15 * hFlight) j.flags.push("disagree");
     if (j.floorShiftRel > 0.02) j.flags.push("camera-moved");
+    if (tOn - tOff > MAX_HUMAN_FLIGHT) j.flags.push("too-long");
     if (j.lostRel > MAX_LOST || j.outsideRel > MAX_OUTSIDE) j.flags.push("out-of-view");
     if (!(Math.max(hRise, hFlight) <= MAX_HEIGHT_RATIO * Math.min(hRise, hFlight)) || !(hRise <= MAX_RISE_OVER_FLIGHT * hFlight))
       j.flags.push("inconsistent");

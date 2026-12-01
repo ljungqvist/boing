@@ -5,7 +5,7 @@ import type { PoseFrame } from "../../../src/analysis/types";
 import type { Size } from "./pose";
 
 /** Flags that mean "not a jump we can measure": such movements are listed as ignored. */
-export const REJECT: JumpFlag[] = ["not-parabola", "few-frames", "g-implausible", "out-of-view", "inconsistent", "poor-fit"];
+export const REJECT: JumpFlag[] = ["not-parabola", "few-frames", "g-implausible", "out-of-view", "inconsistent", "poor-fit", "too-long"];
 
 /**
  * Rejections about the movement itself rather than the recording: a live measurement of the same
@@ -20,6 +20,7 @@ export const REJECT_TEXT: Partial<Record<JumpFlag, string>> = {
   "out-of-view": "not fully in view",
   "inconsistent": "inconsistent flight",
   "poor-fit": "unsteady body points",
+  "too-long": "too long in the air",
 };
 
 /**
@@ -32,7 +33,7 @@ export const NOTE_TEXT: Partial<Record<JumpFlag, string>> = {
 
 export { MAX_HUMAN_FLIGHT };
 
-export const accepted = (j: Jump) => !j.flags.some((f) => REJECT.includes(f)) && j.tOn - j.tOff <= MAX_HUMAN_FLIGHT;
+export const accepted = (j: Jump) => !j.flags.some((f) => REJECT.includes(f));
 
 /**
  * Slow-motion factors a video file is tried at when it shows no jump in real time: 60, 120 and 240 fps played back at
