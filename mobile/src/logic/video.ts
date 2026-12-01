@@ -1,6 +1,6 @@
 import type { Jump } from "../../../src/analysis/jumps";
 import type { PoseFrame } from "../../../src/analysis/types";
-import { accepted, closestJump, frameRate, jumpsIn, jumpWindows, timeScaleOf, uniqueJumps } from "./measure";
+import { accepted, closestJump, frameRate, jumpsIn, jumpWindows, slowMotionFactor, timeScaleOf, uniqueJumps } from "./measure";
 import type { Size } from "./pose";
 
 /** A measured jump with the frames it was measured from (for the detail plot). */
@@ -53,7 +53,14 @@ export async function measureVideo(
   file: FileFacts,
   analyze: Analyze,
   onProgress: (fraction: number) => void = () => {},
-): Promise<{ jumps: Measured[]; fps: number; timeScale: number; captureFps: number }> {
+): Promise<{
+  jumps: Measured[];
+  fps: number;
+  timeScale: number;
+  captureFps: number;
+  /** The file looks this many times slowed down (slow motion without a capture rate): its jumps can't be trusted. */
+  slowMotion: number | null;
+}> {
   // Slow motion is judged from the shortest frame gaps, like the web app: a variable-frame-rate
   // recording reports its maximum rate as capture rate but averages lower.
   const fileFps = file.peakFps ?? file.fps;
@@ -72,8 +79,12 @@ export async function measureVideo(
   const measured = (jump: Jump, frames: PoseFrame[], size: Size, fps: number, refined: boolean): Measured => ({
     jump, frames, size, fps, refined, approximate: false,
   });
+  // No jump in real time, and none known to be slowed down: maybe slow motion without a capture rate.
+  const slowMotion = (timeScale: number, jumps: Jump[]) =>
+    timeScale === 1 && !jumps.some(accepted) ? slowMotionFactor(frames1, first.size) : null;
   if (!twoPass) {
-    return { jumps: found.map((j) => measured(j, frames1, first.size, fps1, true)), fps: fps1, timeScale: scale1, captureFps: file.captureFps };
+    const jumps = found.map((j) => measured(j, frames1, first.size, fps1, true));
+    return { jumps, fps: fps1, timeScale: scale1, captureFps: file.captureFps, slowMotion: slowMotion(scale1, found) };
   }
 
   const windows = jumpWindows(found, BEFORE, AFTER);
@@ -107,5 +118,6 @@ export async function measureVideo(
   }
   out.sort((a, b) => a.jump.tOff - b.jump.tOff);
   onProgress(1);
-  return { jumps: out, fps: fps || fps1, timeScale: scale, captureFps: file.captureFps };
+  const slow = slowMotion(scale, out.map((m) => m.jump));
+  return { jumps: out, fps: fps || fps1, timeScale: scale, captureFps: file.captureFps, slowMotion: slow };
 }
