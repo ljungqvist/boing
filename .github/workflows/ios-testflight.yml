@@ -1,0 +1,187 @@
+# Builds a signed App Store archive and uploads it to App Store Connect (TestFlight).
+# Signing uses an App Store Connect API key: automatic signing with -allowProvisioningUpdates, the
+# cloud-managed distribution certificate at export, no certificate or profile files in the repository.
+# Does nothing until the repository secrets exist: see mobile/README.md (App Store / TestFlight).
+name: Upload iOS build to TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "iOS build number / CFBundleVersion (positive integer, higher than every previous TestFlight upload of this version)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+env:
+  EXPO_PUBLIC_BOING_BUILD: ${{ inputs.build_number }}
+  # A store build (Play or App Store) always uses info.ljungqvist.boing, even when built from dev.
+  EXPO_PUBLIC_BOING_BRANCH: play
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      CI: "1"
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check inputs and restore the App Store Connect key
+        env:
+          APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BOING_UPLOAD_KEY: ${{ secrets.BOING_UPLOAD_KEY }}
+        run: |
+          if [[ ! "$EXPO_PUBLIC_BOING_BUILD" =~ ^[1-9][0-9]{0,9}$ ]] || (( EXPO_PUBLIC_BOING_BUILD > 2100000000 )); then
+            echo "::error::build_number must be an integer between 1 and 2100000000."
+            exit 1
+          fi
+          for name in APP_STORE_CONNECT_KEY_BASE64 APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APPLE_TEAM_ID BOING_UPLOAD_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository secret: $name. See mobile/README.md (App Store / TestFlight)."
+              exit 1
+            fi
+          done
+          umask 077
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$APP_STORE_CONNECT_KEY_BASE64" | base64 --decode > "$key"
+          if ! grep -q -- '-----BEGIN PRIVATE KEY-----' "$key"; then
+            rm -f "$key"
+            echo "::error::APP_STORE_CONNECT_KEY_BASE64 does not decode to a .p8 private key. Store the Base64 of the whole AuthKey_*.p8 file. See mobile/README.md (App Store / TestFlight)."
+            exit 1
+          fi
+          echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_BOING_COMMIT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Check release version tag
+        id: release
+        run: |
+          version=$(node -p "require('./mobile/app.json').expo.version")
+          bash mobile/scripts/tag-play-release.sh --check "$version" "$EXPO_PUBLIC_BOING_BUILD" "$GITHUB_SHA"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Tools
+        run: |
+          xcodebuild -version
+          pod --version
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Generate the iOS project
+        working-directory: mobile
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Pods
+        working-directory: mobile/ios
+        run: pod install
+
+      # Automatic signing may create an Apple Development certificate for the archive step; its private key
+      # goes into this throwaway keychain, which is deleted at the end.
+      - name: Temporary keychain
+        run: |
+          keychain="$RUNNER_TEMP/boing-signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          existing=()
+          while IFS= read -r k; do existing+=("$k"); done < <(security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//')
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          security default-keychain -d user -s "$keychain"
+          echo "BOING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      # The EXPO_PUBLIC_ values (build number, branch, commit, upload key) are inlined into the JS bundle here.
+      # Metro's transform cache (in the temp folder) does not always key on them: a cache left by a build
+      # without them gave a bundle without them, even with --reset-cache, so clear it first.
+      # The build log stays on the runner (only error excerpts are printed; GitHub masks secrets in them).
+      - name: Archive
+        working-directory: mobile/ios
+        env:
+          EXPO_PUBLIC_BOING_UPLOAD_KEY: ${{ secrets.BOING_UPLOAD_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          rm -rf /tmp/metro-cache "${TMPDIR:-/tmp}/metro-cache"
+          log="$RUNNER_TEMP/archive.log"
+          xcodebuild -workspace Boing.xcworkspace -scheme Boing -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Boing.xcarchive" \
+            -derivedDataPath ../build/archive \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            archive > "$log" 2>&1 \
+          || { grep -E "error:|Error:" -A4 "$log" | head -150; tail -40 "$log"; exit 1; }
+          tail -5 "$log"
+
+      - name: Check the archive
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          EXPO_PUBLIC_BOING_UPLOAD_KEY: ${{ secrets.BOING_UPLOAD_KEY }}
+        run: bash mobile/scripts/check-ios-archive.sh "$RUNNER_TEMP/Boing.xcarchive" "$EXPO_PUBLIC_BOING_BUILD" "$RELEASE_VERSION"
+
+      # destination=upload: export signs with the cloud-managed distribution certificate and sends the build
+      # straight to App Store Connect, with the same API key; no .ipa is written or kept.
+      - name: Sign and upload to TestFlight
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          cp mobile/scripts/ios-export-options.plist "$options"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$options"
+          plutil -lint "$options"
+          log="$RUNNER_TEMP/export.log"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Boing.xcarchive" \
+            -exportOptionsPlist "$options" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            > "$log" 2>&1 \
+          || { grep -E "error:|Error|rror Domain" -A6 "$log" | head -150; tail -40 "$log"; exit 1; }
+          tail -15 "$log"
+
+      - name: Remove the API key and keychain
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/ExportOptions.plist"
+          if [[ -n ${BOING_KEYCHAIN:-} ]]; then
+            security default-keychain -d user -s login.keychain-db || true
+            security delete-keychain "$BOING_KEYCHAIN" || true
+          fi
+
+  tag:
+    name: Tag the uploaded TestFlight build
+    needs: testflight
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Create immutable version tag
+        env:
+          RELEASE_VERSION: ${{ needs.testflight.outputs.version }}
+          BOING_RELEASE_BUILD: "TestFlight build, build number"
+        run: bash mobile/scripts/tag-play-release.sh "$RELEASE_VERSION" "$EXPO_PUBLIC_BOING_BUILD" "$GITHUB_SHA"
