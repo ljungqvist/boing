@@ -227,10 +227,10 @@ Until all five secrets exist, the workflow stops at its first step with
    signing certificate and profiles itself. Nothing in the generated `ios/` folder is committed.
    Any certificate private key created on the runner goes into a throwaway keychain.
 4. `scripts/check-ios-archive.sh` checks the archive's bundle id, version and build number, and
-   that the JS bundle carries the commit and the upload key. The `EXPO_PUBLIC_BOING_*` values
-   are inlined when Xcode bundles the JS, and a stale Metro transform cache from a build without them
-   gives a bundle without them, even with `--reset-cache`. The workflow deletes `$TMPDIR/metro-cache`
-   and `/tmp/metro-cache` first; do the same before a local release build that needs these values.
+   that the JS bundle carries the commit and the upload key. The `EXPO_PUBLIC_*` values are inlined
+   when the JS is bundled; `metro.config.js` puts a hash of them into Metro's cache key, since Metro's
+   transform cache ignores them and `expo export:embed` skips `--reset-cache` when `CI` is set
+   (otherwise a build could reuse another build's values, or none).
 5. `xcodebuild -exportArchive` with `scripts/ios-export-options.plist` (method
    `app-store-connect`, destination `upload`; the team id is added at run time): signs with the
    cloud-managed distribution certificate and uploads the build to App Store Connect. No `.ipa`

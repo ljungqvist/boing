@@ -45,7 +45,7 @@ else
   if LC_ALL=C grep -aqF -- "$needle" "$bundle"; then
     echo "JS bundle: has $marker"
   else
-    echo "::error::The JS bundle lacks $marker: EXPO_PUBLIC_ values did not reach it (stale Metro cache? Delete \$TMPDIR/metro-cache and rebuild)." >&2
+    echo "::error::The JS bundle lacks $marker: EXPO_PUBLIC_ values did not reach it (stale Metro transform cache? See cacheVersion in metro.config.js)." >&2
     status=1
   fi
   if [[ -n ${EXPO_PUBLIC_BOING_UPLOAD_KEY:-} ]]; then
