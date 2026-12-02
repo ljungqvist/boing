@@ -248,7 +248,9 @@ The Play bundle and the TestFlight build share one tag per version: `v<app versi
 source commit (`scripts/tag-play-release.sh`). The workflow checks it before building and
 creates it after a successful upload. An iOS build of a version that Play already released
 must come from the same commit; for any other source, bump `expo.version` first (in
-`app.json`, `package.json` and `package-lock.json`).
+`app.json`, `package.json` and `package-lock.json`). Both workflows share the concurrency group
+`store-release`, so a Play and a TestFlight run never race for the tag: the second waits for the
+first. GitHub keeps only one waiting run per group; starting a third cancels the waiting one.
 
 ### After the upload
 

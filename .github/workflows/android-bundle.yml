@@ -11,6 +11,12 @@ on:
 permissions:
   contents: read
 
+# Shared with ios-testflight.yml: both check, then create, the same v<version> tag, so store builds run one at a
+# time and the second sees the first one's tag.
+concurrency:
+  group: store-release
+  cancel-in-progress: false
+
 env:
   EXPO_PUBLIC_BOING_BUILD: ${{ inputs.version_code }}
   # A Play build always uses info.ljungqvist.boing, even when built from dev.
