@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Run --check before building, and without it only after saving the signed AAB.
+# Run --check before building, and without it only after saving the signed build.
+# One version tag (v<app version>) per source commit, shared by the Play and App Store builds of that version.
+# BOING_RELEASE_BUILD describes the build in the tag message (default: the Play bundle).
 set -euo pipefail
 
 check_only=false
@@ -30,11 +32,11 @@ if [[ -n $existing ]]; then
 fi
 
 if $check_only; then
-  echo "$tag is available; it will be created after the signed AAB is saved."
+  echo "$tag is available; it will be created after the signed build is saved."
   exit 0
 fi
 
-message="Boing $1 — signed Play bundle, version code $version_code"
+message="Boing $1 — ${BOING_RELEASE_BUILD:-signed Play bundle, version code} $version_code"
 if [[ -n ${GITHUB_RUN_ID:-} ]]; then
   message+=$'\n\n'"Build: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 fi
