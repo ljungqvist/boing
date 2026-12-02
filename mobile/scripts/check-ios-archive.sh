@@ -22,7 +22,7 @@ read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
 status=0
 for pair in "CFBundleIdentifier=$bundle_id" "CFBundleShortVersionString=$version" "CFBundleVersion=$build"; do
   key=${pair%%=*} want=${pair#*=}
-  got=$(read_key "$key")
+  got=$(read_key "$key" 2>/dev/null) || got="<missing>"
   if [[ $got == "$want" ]]; then
     echo "$key = $got"
   else
