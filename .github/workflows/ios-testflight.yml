@@ -55,8 +55,8 @@ jobs:
           done
           umask 077
           key="$RUNNER_TEMP/AuthKey.p8"
-          printf '%s' "$APP_STORE_CONNECT_KEY_BASE64" | base64 --decode > "$key"
-          if ! grep -q -- '-----BEGIN PRIVATE KEY-----' "$key"; then
+          if ! printf '%s' "$APP_STORE_CONNECT_KEY_BASE64" | base64 --decode > "$key" 2>/dev/null \
+             || ! grep -q -- '-----BEGIN PRIVATE KEY-----' "$key"; then
             rm -f "$key"
             echo "::error::APP_STORE_CONNECT_KEY_BASE64 does not decode to a .p8 private key. Store the Base64 of the whole AuthKey_*.p8 file. See mobile/README.md (App Store / TestFlight)."
             exit 1
