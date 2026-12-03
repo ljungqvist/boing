@@ -14,7 +14,7 @@ import {
 import { Accelerometer, Gyroscope } from "expo-sensors";
 import { scheduleOnRN } from "react-native-worklets";
 import { screenFacesDown } from "../logic/blind";
-import { bestFps, camerasOnSide, pickCamera } from "../logic/camera";
+import { bestFps, camerasInSlot, pickCamera } from "../logic/camera";
 import { LiveController, type LiveEvents } from "../logic/live";
 import { SampleBuffer } from "../logic/motion";
 import { keepClip } from "../native/debug";
@@ -31,7 +31,8 @@ export interface CameraInfo {
 }
 
 interface Props {
-  facing: "front" | "back";
+  /** Which camera (`cameraSlots`): "front", "back" or "camera:<id>". */
+  facing: string;
   events: LiveEvents;
   /** Loading progress and errors, for the status line. */
   onStep: (text: string) => void;
@@ -74,8 +75,8 @@ export function LiveCamera({ facing, events, onStep, onError, onInfo, controller
   const [dark, setDark] = useState(false);
   const wantTorch = torch === "on" || (torch === "auto" && dark);
   const all = useCameraDevices();
-  const sideCameras = useMemo(() => camerasOnSide(all, facing), [all, facing]);
-  const defaultCamera = useCameraDevice(facing);
+  const sideCameras = useMemo(() => camerasInSlot(all, facing), [all, facing]);
+  const defaultCamera = useCameraDevice(facing === "back" ? "back" : "front");
   const device = useMemo(() => pickCamera(sideCameras, defaultCamera?.id, wantTorch), [sideCameras, defaultCamera?.id, wantTorch]);
   const fps = useMemo(() => (device ? bestFps(device.supportedFPSRanges) : 30), [device]);
   const videoOutput = useVideoOutput({ enableAudio: false });
@@ -357,8 +358,7 @@ export function LiveCamera({ facing, events, onStep, onError, onInfo, controller
         orientationSource="interface"
       />
       {/* The front camera's preview is mirrored. Its analysed frames are too on iOS (VisionCamera
-          mirrors the rotated buffers), not on Android, where the skeleton must be flipped. The camera's own
-          position, not `facing`: with only a back camera, "front" uses it. */}
+          mirrors the rotated buffers), not on Android, where the skeleton must be flipped. */}
       <Skeleton feed={feed} mirrored={device.position === "front" && Platform.OS === "android"} />
     </>
   );

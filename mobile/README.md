@@ -55,6 +55,9 @@ cameras on the chosen side: with the torch wanted (On, or Auto once it is dark) 
 then drop the ones whose top frame rate is more than 10 % below the best; then the system's default camera
 if it is left, otherwise the lowest id. No lens names are used. Auto starts without the torch and asks
 again once it is dark; the camera only restarts if that picks a different one.
+The flip button goes round the front cameras, the back cameras, then each camera without a side (a USB camera on
+an iPad or a Mac) on its own (`cameraSlots`), and shows only when there is more than one. A side the device lacks
+is skipped (only a back camera: the app starts on it).
 
 ## Build and run (Android)
 
@@ -324,8 +327,7 @@ executable format"). A command-line build to check that it compiles:
 What differs from an iPad:
 
 - Camera: a USB webcam (or a MacBook's built-in camera) gives 30–60 fps, e.g. 1280×720 at 60; no 120/240 fps, no
-  slow motion, no torch. A USB camera has no front or back side, so the app uses it for both and hides the flip
-  button.
+  slow motion, no torch. A USB camera has no front or back side; with several, the flip button goes round them.
 - The window is portrait like an iPad and the 16:9 webcam picture is cropped to it, so stand further back to get
   your feet in.
 - Most Macs have no motion sensors: blind mode never turns on and recordings carry no accelerometer data.

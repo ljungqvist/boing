@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestFps, camerasOnSide, canFlip, fpsLabel, pickCamera } from "./camera";
+import { bestFps, camerasInSlot, cameraSlots, currentSlot, fpsLabel, nextSlot, pickCamera } from "./camera";
 
 describe("bestFps", () => {
   it("takes the highest supported rate, at most 240", () => {
@@ -57,36 +57,33 @@ describe("pickCamera", () => {
   });
 });
 
-describe("camerasOnSide", () => {
+describe("camera slots", () => {
   const cam = (id: string, position: string) => ({ id, position });
-  it("takes the cameras on the chosen side", () => {
-    const all = [cam("0", "back"), cam("1", "front"), cam("2", "back"), cam("3", "external")];
-    expect(camerasOnSide(all, "back").map((c) => c.id)).toEqual(["0", "2"]);
-    expect(camerasOnSide(all, "front").map((c) => c.id)).toEqual(["1"]);
+  const phone = [cam("0", "back"), cam("1", "front"), cam("2", "back")];
+  const mac = [cam("usb-b", "external"), cam("usb-a", "unspecified")];
+  it("orders front, back, then each camera without a side", () => {
+    expect(cameraSlots(phone)).toEqual(["front", "back"]);
+    expect(cameraSlots([...phone, cam("9", "external")])).toEqual(["front", "back", "camera:9"]);
+    expect(cameraSlots(mac)).toEqual(["camera:usb-a", "camera:usb-b"]);
+    expect(cameraSlots([cam("0", "back")])).toEqual(["back"]);
+    expect(cameraSlots([])).toEqual([]);
   });
-  it("takes the cameras without a side when the chosen side has none (a USB camera on a Mac)", () => {
-    const all = [cam("0", "unspecified"), cam("1", "external"), cam("2", "back")];
-    expect(camerasOnSide(all, "front").map((c) => c.id)).toEqual(["0", "1"]);
-    expect(camerasOnSide([cam("0", "unspecified")], "back").map((c) => c.id)).toEqual(["0"]);
+  it("uses the chosen slot if the device has it, else the first", () => {
+    expect(currentSlot(["front", "back"], "back")).toBe("back");
+    expect(currentSlot(["back"], "front")).toBe("back"); // only a back camera
+    expect(currentSlot(["camera:usb-a", "camera:usb-b"], "front")).toBe("camera:usb-a"); // a Mac
+    expect(currentSlot([], "front")).toBe("front"); // no cameras (yet)
   });
-  it("takes the other side's cameras when there is nothing else (a device with only a back camera)", () => {
-    const all = [cam("0", "back"), cam("2", "back")];
-    expect(camerasOnSide(all, "front").map((c) => c.id)).toEqual(["0", "2"]);
-    expect(camerasOnSide([cam("1", "front")], "back").map((c) => c.id)).toEqual(["1"]);
+  it("flips round through all slots", () => {
+    const slots = ["front", "back", "camera:9"];
+    expect(nextSlot(slots, "front")).toBe("back");
+    expect(nextSlot(slots, "back")).toBe("camera:9");
+    expect(nextSlot(slots, "camera:9")).toBe("front");
+    expect(nextSlot(["front", "back"], "camera:gone")).toBe("front");
   });
-  it("finds nothing without cameras", () => {
-    expect(camerasOnSide([], "front")).toEqual([]);
-  });
-});
-
-describe("canFlip", () => {
-  const cam = (id: string, position: string) => ({ id, position });
-  it("is true when front and back lead to different cameras", () => {
-    expect(canFlip([cam("0", "back"), cam("1", "front")])).toBe(true);
-  });
-  it("is false when both sides lead to the same cameras (a Mac's USB camera, a device with one camera)", () => {
-    expect(canFlip([cam("0", "external"), cam("1", "unspecified")])).toBe(false);
-    expect(canFlip([cam("0", "back")])).toBe(false);
-    expect(canFlip([])).toBe(false);
+  it("gives a side's cameras or the one camera of a slot", () => {
+    expect(camerasInSlot(phone, "back").map((c) => c.id)).toEqual(["0", "2"]);
+    expect(camerasInSlot(mac, "camera:usb-b").map((c) => c.id)).toEqual(["usb-b"]);
+    expect(camerasInSlot(mac, "front")).toEqual([]);
   });
 });
