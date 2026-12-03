@@ -14,6 +14,15 @@ export function fpsLabel(fps: number | null | undefined): { text: string; low: b
   return { text: low ? `${Math.round(fps)} fps · accuracy may be off below ${LOW_FPS} fps` : `${Math.round(fps)} fps`, low };
 }
 
+/**
+ * The cameras on one side of the phone. When that side has none, the cameras without a side: a USB camera on an iPad
+ * or on a Mac running the iPad app reports its position as "external" or "unspecified", never front or back.
+ */
+export function camerasOnSide<T extends { position: string }>(cameras: T[], side: "front" | "back"): T[] {
+  const onSide = cameras.filter((c) => c.position === side);
+  return onSide.length ? onSide : cameras.filter((c) => c.position !== "front" && c.position !== "back");
+}
+
 /** What `pickCamera` needs to know about a camera. */
 export interface PickableCamera {
   id: string;

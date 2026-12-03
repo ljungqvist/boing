@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestFps, fpsLabel, pickCamera } from "./camera";
+import { bestFps, camerasOnSide, fpsLabel, pickCamera } from "./camera";
 
 describe("bestFps", () => {
   it("takes the highest supported rate, at most 240", () => {
@@ -54,5 +54,22 @@ describe("pickCamera", () => {
   });
   it("finds nothing without cameras", () => {
     expect(pickCamera([], "0", false)).toBeUndefined();
+  });
+});
+
+describe("camerasOnSide", () => {
+  const cam = (id: string, position: string) => ({ id, position });
+  it("takes the cameras on the chosen side", () => {
+    const all = [cam("0", "back"), cam("1", "front"), cam("2", "back"), cam("3", "external")];
+    expect(camerasOnSide(all, "back").map((c) => c.id)).toEqual(["0", "2"]);
+    expect(camerasOnSide(all, "front").map((c) => c.id)).toEqual(["1"]);
+  });
+  it("takes the cameras without a side when the chosen side has none (a USB camera on a Mac or iPad)", () => {
+    const all = [cam("0", "unspecified"), cam("1", "external"), cam("2", "back")];
+    expect(camerasOnSide(all, "front").map((c) => c.id)).toEqual(["0", "1"]);
+    expect(camerasOnSide([cam("0", "unspecified")], "back").map((c) => c.id)).toEqual(["0"]);
+  });
+  it("finds nothing without cameras", () => {
+    expect(camerasOnSide([], "front")).toEqual([]);
   });
 });

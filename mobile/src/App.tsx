@@ -13,7 +13,7 @@ import { discardFeedback } from "../../src/analysis/discard";
 import { entriesForClip, type Entry } from "./logic/jumps";
 import { debugPackage, describeLog, diagnosticsReport, poseReport } from "./logic/diagnostics";
 import type { LiveController, LiveEvents } from "./logic/live";
-import { fpsLabel } from "./logic/camera";
+import { camerasOnSide, fpsLabel } from "./logic/camera";
 import { accepted, cm, jumpsIn, REJECT_TEXT, summarize } from "./logic/measure";
 import { toFrames } from "./logic/pose";
 import type { Status, Tone } from "./logic/status";
@@ -102,7 +102,7 @@ function Main() {
   const torch = torchModeOf(settings.torch);
   const [torchLit, setTorchLit] = useState(false);
   /** The flashlight pill shows when some camera on the chosen side has a flash. */
-  const hasFlash = useCameraDevices().some((d) => d.position === facing && d.hasTorch);
+  const hasFlash = camerasOnSide(useCameraDevices(), facing).some((d) => d.hasTorch);
   const keep = keepActive(settings);
   const updateSettings = (patch: Record<string, unknown>) =>
     setSettings((old) => {

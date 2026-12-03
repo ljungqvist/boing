@@ -14,7 +14,7 @@ import {
 import { Accelerometer, Gyroscope } from "expo-sensors";
 import { scheduleOnRN } from "react-native-worklets";
 import { screenFacesDown } from "../logic/blind";
-import { bestFps, pickCamera } from "../logic/camera";
+import { bestFps, camerasOnSide, pickCamera } from "../logic/camera";
 import { LiveController, type LiveEvents } from "../logic/live";
 import { SampleBuffer } from "../logic/motion";
 import { keepClip } from "../native/debug";
@@ -74,7 +74,7 @@ export function LiveCamera({ facing, events, onStep, onError, onInfo, controller
   const [dark, setDark] = useState(false);
   const wantTorch = torch === "on" || (torch === "auto" && dark);
   const all = useCameraDevices();
-  const sideCameras = useMemo(() => all.filter((d) => d.position === facing), [all, facing]);
+  const sideCameras = useMemo(() => camerasOnSide(all, facing), [all, facing]);
   const defaultCamera = useCameraDevice(facing);
   const device = useMemo(() => pickCamera(sideCameras, defaultCamera?.id, wantTorch), [sideCameras, defaultCamera?.id, wantTorch]);
   const fps = useMemo(() => (device ? bestFps(device.supportedFPSRanges) : 30), [device]);
