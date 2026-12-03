@@ -354,8 +354,9 @@ export function LiveCamera({ facing, events, onStep, onError, onInfo, controller
         orientationSource="interface"
       />
       {/* The front camera's preview is mirrored. Its analysed frames are too on iOS (VisionCamera
-          mirrors the rotated buffers), not on Android, where the skeleton must be flipped. */}
-      <Skeleton feed={feed} mirrored={facing === "front" && Platform.OS === "android"} />
+          mirrors the rotated buffers), not on Android, where the skeleton must be flipped. The camera's own
+          position, not `facing`: with only a back camera, "front" uses it. */}
+      <Skeleton feed={feed} mirrored={device.position === "front" && Platform.OS === "android"} />
     </>
   );
 }

@@ -69,6 +69,11 @@ describe("camerasOnSide", () => {
     expect(camerasOnSide(all, "front").map((c) => c.id)).toEqual(["0", "1"]);
     expect(camerasOnSide([cam("0", "unspecified")], "back").map((c) => c.id)).toEqual(["0"]);
   });
+  it("takes the other side's cameras when there is nothing else (a device with only a back camera)", () => {
+    const all = [cam("0", "back"), cam("2", "back")];
+    expect(camerasOnSide(all, "front").map((c) => c.id)).toEqual(["0", "2"]);
+    expect(camerasOnSide([cam("1", "front")], "back").map((c) => c.id)).toEqual(["1"]);
+  });
   it("finds nothing without cameras", () => {
     expect(camerasOnSide([], "front")).toEqual([]);
   });

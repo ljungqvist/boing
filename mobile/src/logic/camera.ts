@@ -17,11 +17,14 @@ export function fpsLabel(fps: number | null | undefined): { text: string; low: b
 /**
  * The cameras on one side of the phone. When that side has none, the cameras without a side: a Mac running the iPad
  * app has only those (a USB camera reports its position as "external" or "unspecified", never front or back). A USB
- * camera on an iPad is not used: the iPad's own cameras always fill both sides.
+ * camera on an iPad is not used: the iPad's own cameras always fill both sides. With none of those either, the other
+ * side's cameras (a device with only a back camera), so there is a camera whenever the device has one.
  */
 export function camerasOnSide<T extends { position: string }>(cameras: T[], side: "front" | "back"): T[] {
   const onSide = cameras.filter((c) => c.position === side);
-  return onSide.length ? onSide : cameras.filter((c) => c.position !== "front" && c.position !== "back");
+  if (onSide.length) return onSide;
+  const sideless = cameras.filter((c) => c.position !== "front" && c.position !== "back");
+  return sideless.length ? sideless : cameras;
 }
 
 /** What `pickCamera` needs to know about a camera. */
