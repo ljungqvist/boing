@@ -27,6 +27,12 @@ export function camerasOnSide<T extends { position: string }>(cameras: T[], side
   return sideless.length ? sideless : cameras;
 }
 
+/** Whether flipping changes anything: front and back lead to different cameras (`camerasOnSide`). */
+export function canFlip(cameras: { id: string; position: string }[]): boolean {
+  const ids = (side: "front" | "back") => camerasOnSide(cameras, side).map((c) => c.id).sort().join(",");
+  return ids("front") !== ids("back");
+}
+
 /** What `pickCamera` needs to know about a camera. */
 export interface PickableCamera {
   id: string;

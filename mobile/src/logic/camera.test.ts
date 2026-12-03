@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestFps, camerasOnSide, fpsLabel, pickCamera } from "./camera";
+import { bestFps, camerasOnSide, canFlip, fpsLabel, pickCamera } from "./camera";
 
 describe("bestFps", () => {
   it("takes the highest supported rate, at most 240", () => {
@@ -76,5 +76,17 @@ describe("camerasOnSide", () => {
   });
   it("finds nothing without cameras", () => {
     expect(camerasOnSide([], "front")).toEqual([]);
+  });
+});
+
+describe("canFlip", () => {
+  const cam = (id: string, position: string) => ({ id, position });
+  it("is true when front and back lead to different cameras", () => {
+    expect(canFlip([cam("0", "back"), cam("1", "front")])).toBe(true);
+  });
+  it("is false when both sides lead to the same cameras (a Mac's USB camera, a device with one camera)", () => {
+    expect(canFlip([cam("0", "external"), cam("1", "unspecified")])).toBe(false);
+    expect(canFlip([cam("0", "back")])).toBe(false);
+    expect(canFlip([])).toBe(false);
   });
 });

@@ -324,8 +324,8 @@ executable format"). A command-line build to check that it compiles:
 What differs from an iPad:
 
 - Camera: a USB webcam (or a MacBook's built-in camera) gives 30–60 fps, e.g. 1280×720 at 60; no 120/240 fps, no
-  slow motion, no torch. A USB camera has no front or back side, so the app uses it for both (the flip button
-  changes nothing).
+  slow motion, no torch. A USB camera has no front or back side, so the app uses it for both and hides the flip
+  button.
 - The window is portrait like an iPad and the 16:9 webcam picture is cropped to it, so stand further back to get
   your feet in.
 - Most Macs have no motion sensors: blind mode never turns on and recordings carry no accelerometer data.
