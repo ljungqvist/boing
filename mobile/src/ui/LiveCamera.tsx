@@ -326,6 +326,13 @@ export function LiveCamera({ facing, events, onStep, onError, onInfo, controller
   const outputs = useMemo(() => [videoOutput, frameOutput], [videoOutput, frameOutput]);
   const constraints = useMemo(() => [{ fps }, { resolutionBias: videoOutput }], [fps, videoOutput]);
 
+  // No camera at all (a Mac without one): say so instead of waiting for ever. The camera list may take a moment.
+  useEffect(() => {
+    if (device) return;
+    const id = setTimeout(() => onError(new Error("No camera found")), 5000);
+    return () => clearTimeout(id);
+  }, [device, onError]);
+
   if (!device) return null;
   return (
     <>
