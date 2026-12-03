@@ -160,6 +160,104 @@ GitHub requires a manually triggered workflow to be present on the default
 branch before it appears in the Actions workflow list. Once available, select
 the desired source branch in **Run workflow**.
 
+## App Store / TestFlight
+
+Actions → **Upload iOS build to TestFlight** → **Run workflow** builds a signed
+App Store archive on a macOS runner and uploads it to App Store Connect, where it
+appears in TestFlight once Apple has processed it. Choose the source branch and a
+build number. Like the Play bundle, it always builds the production bundle id
+`info.ljungqvist.boing`, also when run from `dev`.
+
+- `CFBundleShortVersionString` is the app version (`expo.version` in `app.json`).
+- `CFBundleVersion` is the build number input (`app.config.js` sets `ios.buildNumber`).
+  Every upload of a version needs a higher build number than the previous upload of
+  that version: App Store Connect rejects a number it has seen. Using the Play version
+  code of the same release is fine.
+- The app's Version row shows `0.2.1 (12)`, as on Play builds.
+
+### One-time setup
+
+1. **Agreements:** the account holder accepts the current Apple Developer Program
+   License Agreement in App Store Connect (**Business**, or the banner on the home page).
+   Uploads fail while an agreement is pending.
+2. **App record:** create the app in App Store Connect first (**Apps → + → New App**,
+   platform iOS, bundle id `info.ljungqvist.boing`). If the bundle id is not offered,
+   register it as an explicit App ID under **Certificates, Identifiers & Profiles →
+   Identifiers** on developer.apple.com.
+3. **API key:** App Store Connect → **Users and Access → Integrations → App Store Connect
+   API → Team Keys → +**. Give it the **Admin** role: export signs with the team's
+   cloud-managed distribution certificate, which Admin keys may use by default. An
+   **App Manager** key can do the upload but may be refused that certificate ("You haven't
+   been given access to cloud-managed distribution certificates"). Download the
+   `AuthKey_<key id>.p8` file (only possible once) and note the **Key ID** and the
+   **Issuer ID** shown on the same page.
+4. **Team ID:** developer.apple.com → **Account → Membership details**.
+5. **Repository secrets** (**Settings → Secrets and variables → Actions**):
+
+   - `APP_STORE_CONNECT_KEY_BASE64`: the Base64 of the whole `.p8` file.
+   - `APP_STORE_CONNECT_KEY_ID`: the Key ID.
+   - `APP_STORE_CONNECT_ISSUER_ID`: the Issuer ID.
+   - `APPLE_TEAM_ID`: the Team ID.
+   - `BOING_UPLOAD_KEY`: already there; the same secret as the Android builds use, built
+     into the app so that consented recordings can be sent.
+
+   With GitHub CLI, without printing or saving a text copy of the key:
+
+   ```sh
+   base64 < AuthKey_XXXXXXXXXX.p8 | gh secret set APP_STORE_CONNECT_KEY_BASE64 --repo ljungqvist/boing
+   gh secret set APP_STORE_CONNECT_KEY_ID --repo ljungqvist/boing      # prompts for the value
+   gh secret set APP_STORE_CONNECT_ISSUER_ID --repo ljungqvist/boing
+   gh secret set APPLE_TEAM_ID --repo ljungqvist/boing
+   ```
+
+   Keep the `.p8` file backed up privately, outside this repository. To revoke the key,
+   use the same Integrations page.
+
+Until all five secrets exist, the workflow stops at its first step with
+`Missing repository secret: <name>`.
+
+### What the workflow does
+
+1. Checks the build number and the secrets, and writes the API key to the runner's
+   temporary directory (readable only by the runner user).
+2. Checks the version tag (below), then `npx expo prebuild --platform ios --clean` and
+   `pod install`, as in the iOS CI build.
+3. `xcodebuild archive` with automatic signing for `APPLE_TEAM_ID`, `-allowProvisioningUpdates`
+   and the API key (`-authenticationKeyPath/-KeyID/-KeyIssuerID`): Xcode creates or fetches the
+   signing certificate and profiles itself. Nothing in the generated `ios/` folder is committed.
+   Any certificate private key created on the runner goes into a throwaway keychain.
+4. `scripts/check-ios-archive.sh` checks the archive's bundle id, version and build number, and
+   that the JS bundle carries the commit and the upload key. The `EXPO_PUBLIC_*` values are inlined
+   when the JS is bundled; `metro.config.js` puts a hash of them into Metro's cache key, since Metro's
+   transform cache ignores them and `expo export:embed` skips `--reset-cache` when `CI` is set
+   (otherwise a build could reuse another build's values, or none).
+5. `xcodebuild -exportArchive` with `scripts/ios-export-options.plist` (method
+   `app-store-connect`, destination `upload`; the team id is added at run time): signs with the
+   cloud-managed distribution certificate and uploads the build to App Store Connect. No `.ipa`
+   is kept: it would contain the upload key, and the build is in App Store Connect anyway.
+6. Deletes the API key file and the keychain, also when a step fails.
+7. A separate job tags the source commit, like the Play bundle.
+
+Archiving with automatic signing on a fresh runner can create a new Apple Development
+certificate in each run. If old "Created via API" certificates pile up under
+**Certificates, Identifiers & Profiles → Certificates**, revoke the unused ones.
+
+### Version tag
+
+The Play bundle and the TestFlight build share one tag per version: `v<app version>` on the
+source commit (`scripts/tag-play-release.sh`). The workflow checks it before building and
+creates it after a successful upload. An iOS build of a version that Play already released
+must come from the same commit; for any other source, bump `expo.version` first (in
+`app.json`, `package.json` and `package-lock.json`). Both workflows share the concurrency group
+`store-release`, so a Play and a TestFlight run never race for the tag: the second waits for the
+first. GitHub keeps only one waiting run per group; starting a third cancels the waiting one.
+
+### After the upload
+
+Processing takes a few minutes to an hour; App Store Connect then lists the build under
+**TestFlight**. Export compliance is already answered in the app (`ITSAppUsesNonExemptEncryption`
+is false). Internal testers can install right away. External testers need Beta App Review first.
+
 ## iOS
 
 Needs iPadOS/iOS 16.4 or later (Expo SDK 57). Built and tested in CI on a macOS runner
