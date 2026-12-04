@@ -14,7 +14,7 @@ import {
 import { Accelerometer, Gyroscope } from "expo-sensors";
 import { scheduleOnRN } from "react-native-worklets";
 import { screenFacesDown } from "../logic/blind";
-import { bestFps, pickCamera } from "../logic/camera";
+import { bestFps, camerasInSlot, pickCamera } from "../logic/camera";
 import { LiveController, type LiveEvents } from "../logic/live";
 import { SampleBuffer } from "../logic/motion";
 import { keepClip } from "../native/debug";
@@ -31,7 +31,8 @@ export interface CameraInfo {
 }
 
 interface Props {
-  facing: "front" | "back";
+  /** Which camera (`cameraSlots`): "front", "back" or "camera:<id>". */
+  facing: string;
   events: LiveEvents;
   /** Loading progress and errors, for the status line. */
   onStep: (text: string) => void;
@@ -74,8 +75,8 @@ export function LiveCamera({ facing, events, onStep, onError, onInfo, controller
   const [dark, setDark] = useState(false);
   const wantTorch = torch === "on" || (torch === "auto" && dark);
   const all = useCameraDevices();
-  const sideCameras = useMemo(() => all.filter((d) => d.position === facing), [all, facing]);
-  const defaultCamera = useCameraDevice(facing);
+  const sideCameras = useMemo(() => camerasInSlot(all, facing), [all, facing]);
+  const defaultCamera = useCameraDevice(facing === "back" ? "back" : "front");
   const device = useMemo(() => pickCamera(sideCameras, defaultCamera?.id, wantTorch), [sideCameras, defaultCamera?.id, wantTorch]);
   const fps = useMemo(() => (device ? bestFps(device.supportedFPSRanges) : 30), [device]);
   const videoOutput = useVideoOutput({ enableAudio: false });
@@ -326,6 +327,16 @@ export function LiveCamera({ facing, events, onStep, onError, onInfo, controller
   const outputs = useMemo(() => [videoOutput, frameOutput], [videoOutput, frameOutput]);
   const constraints = useMemo(() => [{ fps }, { resolutionBias: videoOutput }], [fps, videoOutput]);
 
+  // No camera at all (a Mac without one): say so instead of waiting for ever. The camera list may take a moment.
+  // Only `device` restarts the 5 s: a new onError on a re-render must not push the message back for ever.
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+  useEffect(() => {
+    if (device) return;
+    const id = setTimeout(() => onErrorRef.current(new Error("No camera found")), 5000);
+    return () => clearTimeout(id);
+  }, [device]);
+
   if (!device) return null;
   return (
     <>
@@ -348,7 +359,7 @@ export function LiveCamera({ facing, events, onStep, onError, onInfo, controller
       />
       {/* The front camera's preview is mirrored. Its analysed frames are too on iOS (VisionCamera
           mirrors the rotated buffers), not on Android, where the skeleton must be flipped. */}
-      <Skeleton feed={feed} mirrored={facing === "front" && Platform.OS === "android"} />
+      <Skeleton feed={feed} mirrored={device.position === "front" && Platform.OS === "android"} />
     </>
   );
 }

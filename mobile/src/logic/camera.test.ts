@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestFps, fpsLabel, pickCamera } from "./camera";
+import { bestFps, camerasInSlot, cameraSlots, currentSlot, fpsLabel, nextSlot, pickCamera } from "./camera";
 
 describe("bestFps", () => {
   it("takes the highest supported rate, at most 240", () => {
@@ -54,5 +54,36 @@ describe("pickCamera", () => {
   });
   it("finds nothing without cameras", () => {
     expect(pickCamera([], "0", false)).toBeUndefined();
+  });
+});
+
+describe("camera slots", () => {
+  const cam = (id: string, position: string) => ({ id, position });
+  const phone = [cam("0", "back"), cam("1", "front"), cam("2", "back")];
+  const mac = [cam("usb-b", "external"), cam("usb-a", "unspecified")];
+  it("orders front, back, then each camera without a side", () => {
+    expect(cameraSlots(phone)).toEqual(["front", "back"]);
+    expect(cameraSlots([...phone, cam("9", "external")])).toEqual(["front", "back", "camera:9"]);
+    expect(cameraSlots(mac)).toEqual(["camera:usb-a", "camera:usb-b"]);
+    expect(cameraSlots([cam("0", "back")])).toEqual(["back"]);
+    expect(cameraSlots([])).toEqual([]);
+  });
+  it("uses the chosen slot if the device has it, else the first", () => {
+    expect(currentSlot(["front", "back"], "back")).toBe("back");
+    expect(currentSlot(["back"], "front")).toBe("back"); // only a back camera
+    expect(currentSlot(["camera:usb-a", "camera:usb-b"], "front")).toBe("camera:usb-a"); // a Mac
+    expect(currentSlot([], "front")).toBe("front"); // no cameras (yet)
+  });
+  it("flips round through all slots", () => {
+    const slots = ["front", "back", "camera:9"];
+    expect(nextSlot(slots, "front")).toBe("back");
+    expect(nextSlot(slots, "back")).toBe("camera:9");
+    expect(nextSlot(slots, "camera:9")).toBe("front");
+    expect(nextSlot(["front", "back"], "camera:gone")).toBe("front");
+  });
+  it("gives a side's cameras or the one camera of a slot", () => {
+    expect(camerasInSlot(phone, "back").map((c) => c.id)).toEqual(["0", "2"]);
+    expect(camerasInSlot(mac, "camera:usb-b").map((c) => c.id)).toEqual(["usb-b"]);
+    expect(camerasInSlot(mac, "front")).toEqual([]);
   });
 });

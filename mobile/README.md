@@ -55,6 +55,9 @@ cameras on the chosen side: with the torch wanted (On, or Auto once it is dark) 
 then drop the ones whose top frame rate is more than 10 % below the best; then the system's default camera
 if it is left, otherwise the lowest id. No lens names are used. Auto starts without the torch and asks
 again once it is dark; the camera only restarts if that picks a different one.
+The flip button goes round the front cameras, the back cameras, then each camera without a side (a USB camera on
+an iPad or a Mac) on its own (`cameraSlots`), and shows only when there is more than one. A side the device lacks
+is skipped (only a back camera: the app starts on it).
 
 ## Build and run (Android)
 
@@ -294,13 +297,49 @@ it after the analysis test. Background URLSessions need a signed app, so the sim
 run locally (`CODE_SIGN_IDENTITY=-`): unsigned, the system's transfer daemon rejects the app.
 
 - The simulator runs MediaPipe on the CPU: its GPU path aborts there. Devices try the GPU first.
-- Not yet tried on a device: the live camera (preview, skeleton overlay, 120/240 fps formats) and
-  the GPU path.
+- Not yet tried on an iPhone or iPad: the 120/240 fps formats. The live camera and the GPU path have run on a
+  Mac (below).
 - iPhone slow-motion videos: files saved from Photos are already slowed down (≈ 30 fps playback) and
   store no capture rate (Android's do), so the app can't convert them to real time. A slowed-down jump
   is longer in the air than any human jump and falls slower than gravity: when a file shows no jump in
   real time but does at 4× or 8× speed, the app says "Slow motion? Not measured" and shows no
   height.
+
+### Run on a Mac (Designed for iPad)
+
+An Apple-silicon Mac runs the iPad app natively, in a window. macOS only starts it with an Apple Development
+signature: unsigned or ad-hoc-signed iPad apps are refused (Gatekeeper, "bad app wrapper"). Add an Apple ID in
+Xcode → Settings → Accounts; automatic signing then creates the development certificate and profile and registers
+the Mac.
+
+```
+npx expo prebuild --platform ios
+cd ios && pod install
+open Boing.xcworkspace
+```
+
+In Xcode: target Boing → Signing & Capabilities → Team; Product → Scheme → Edit Scheme → Run → Build Configuration
+**Release** (Debug needs Metro, `npx expo start`); destination **My Mac (Designed for iPad)**; Run. Launch it from
+Xcode: Xcode wraps the app the way macOS wants it, while `open` on the built `Boing.app` fails ("incorrect
+executable format"). A command-line build to check that it compiles:
+`xcodebuild -workspace Boing.xcworkspace -scheme Boing -configuration Release -destination 'platform=macOS,variant=Designed for iPad' -allowProvisioningUpdates CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=<team id> build`.
+
+What differs from an iPad:
+
+- Camera: a USB webcam (or a MacBook's built-in camera) gives 30–60 fps, e.g. 1280×720 at 60; no 120/240 fps, no
+  slow motion, no torch. A USB camera has no front or back side; with several, the flip button goes round them.
+- The window is portrait like an iPad and the 16:9 webcam picture is cropped to it, so stand further back to get
+  your feet in.
+- Most Macs have no motion sensors: blind mode never turns on and recordings carry no accelerometer data.
+- MediaPipe runs on the Mac's GPU (Metal), unlike the simulator: the 5 s, 60 fps test video
+  (`scripts/make-test-jump.sh`) is measured in about 4 s, with the same height as in the simulator.
+- Test links work with `open`, e.g. serve `videos/` with `python3 -m http.server 8765` and
+  `open 'boing://analyze?url=http%3A%2F%2Flocalhost%3A8765%2Fjump-upright.mp4'`. The app's Documents folder is in a
+  protected container (`~/Library/Containers/<id>/`) that a terminal can't read without extra permission: read the
+  result off the screen.
+- Settings and other sheets are taller than the window: scroll them (e.g. to Diagnostics).
+- Don't turn on "Keep recordings" in a local build: it sends to the real server, which refuses it without the upload
+  key, and retries on every start. Test uploads in the simulator (`scripts/test-upload-on-simulator.sh`).
 
 ## Frame rates
 

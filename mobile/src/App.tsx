@@ -13,7 +13,7 @@ import { discardFeedback } from "../../src/analysis/discard";
 import { entriesForClip, type Entry } from "./logic/jumps";
 import { debugPackage, describeLog, diagnosticsReport, poseReport } from "./logic/diagnostics";
 import type { LiveController, LiveEvents } from "./logic/live";
-import { fpsLabel } from "./logic/camera";
+import { camerasInSlot, cameraSlots, currentSlot, fpsLabel, nextSlot } from "./logic/camera";
 import { accepted, cm, jumpsIn, REJECT_TEXT, summarize } from "./logic/measure";
 import { toFrames } from "./logic/pose";
 import type { Status, Tone } from "./logic/status";
@@ -51,7 +51,8 @@ function Main() {
   const insets = useSafeAreaInsets();
   const permission = useCameraPermission();
   const [mode, setMode] = useState<Mode>("idle");
-  const [facing, setFacing] = useState<"front" | "back">("front");
+  /** The camera chosen with the flip button (`cameraSlots`): "front", "back" or "camera:<id>". */
+  const [chosenCamera, setChosenCamera] = useState("front");
   const [status, setStatus] = useState<Status>({ text: "Press Start", tone: "idle" });
   const [results, setResults] = useState<Measured[]>([]);
   const [ignored, setIgnored] = useState<string[]>([]);
@@ -102,7 +103,13 @@ function Main() {
   const torch = torchModeOf(settings.torch);
   const [torchLit, setTorchLit] = useState(false);
   /** The flashlight pill shows when some camera on the chosen side has a flash. */
-  const hasFlash = useCameraDevices().some((d) => d.position === facing && d.hasTorch);
+  const cameras = useCameraDevices();
+  const slots = cameraSlots(cameras);
+  /** The camera used: the chosen one if there, else the first (e.g. the back camera without a front one). */
+  const facing = currentSlot(slots, chosenCamera);
+  const hasFlash = camerasInSlot(cameras, facing).some((d) => d.hasTorch);
+  /** The flip button shows when there is more than one camera to go round. */
+  const flippable = slots.length > 1;
   const keep = keepActive(settings);
   const updateSettings = (patch: Record<string, unknown>) =>
     setSettings((old) => {
@@ -515,13 +522,18 @@ function Main() {
             >
               <Text style={s.shutterText}>{live ? "Stop" : "Start"}</Text>
             </Pressable>
-            <Pressable
-              style={s.round}
-              onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))}
-              accessibilityLabel="Switch camera"
-            >
-              <Icon name="flip" />
-            </Pressable>
+            {flippable ? (
+              <Pressable
+                style={s.round}
+                onPress={() => setChosenCamera(nextSlot(slots, facing))}
+                accessibilityLabel="Switch camera"
+              >
+                <Icon name="flip" />
+              </Pressable>
+            ) : (
+              // Keeps the Start button centred.
+              <View style={[s.round, { opacity: 0 }]} />
+            )}
           </View>
         </View>
       </View>
