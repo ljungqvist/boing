@@ -33,11 +33,23 @@ class HybridBoingPose: HybridBoingPoseSpec {
       let start = CFAbsoluteTimeGetCurrent()
       let (asset, track) = try openVideo(path)
       let open0 = CFAbsoluteTimeGetCurrent()
-      let prepared = Prepared.shared.take(modelPath: options.modelPath, preferGpu: options.preferGpu, perFrame: options.perFrame)
-      let landmarker = try prepared ?? VideoLandmarker.create(modelPath: options.modelPath, preferGpu: options.preferGpu, perFrame: options.perFrame)
+      let held: Held
+      let wasPrepared: Bool
+      if let p = Prepared.shared.take(modelPath: options.modelPath, preferGpu: options.preferGpu, perFrame: options.perFrame) {
+        held = Held(p)
+        wasPrepared = true
+      } else {
+        held = Held(try VideoLandmarker.create(modelPath: options.modelPath, preferGpu: options.preferGpu, perFrame: options.perFrame))
+        wasPrepared = false
+      }
       let openS = CFAbsoluteTimeGetCurrent() - open0
       // The next video gets a fresh one (no tracking state carried over).
-      defer { if prepared != nil { Prepared.shared.refill(modelPath: options.modelPath, preferGpu: options.preferGpu, perFrame: options.perFrame) } }
+      // Freed on the loader queue, not here: freeing a Metal graph while the next one is built corrupts TFLite's GPU
+      // state (crash in ~Subgraph, seen on a Mac). Before the refill, which queues behind it.
+      defer {
+        Prepared.shared.retire(held)
+        if wasPrepared { Prepared.shared.refill(modelPath: options.modelPath, preferGpu: options.preferGpu, perFrame: options.perFrame) }
+      }
       let rotation = Int(rotationDegrees(track.preferredTransform))
       let reader = try AVAssetReader(asset: asset)
       // MediaPipe's GPU path wraps the frames in Metal textures: they must be IOSurface-backed and
@@ -81,7 +93,7 @@ class HybridBoingPose: HybridBoingPoseSpec {
           width = Double(CVPixelBufferGetWidth(upright))
           height = Double(CVPixelBufferGetHeight(upright))
           let p0 = CFAbsoluteTimeGetCurrent()
-          let lm = try landmarker.detect(try MPImage(pixelBuffer: upright, orientation: .up), t: t)
+          let lm = try held.landmarker!.detect(try MPImage(pixelBuffer: upright, orientation: .up), t: t)
           poseS += CFAbsoluteTimeGetCurrent() - p0
           times.append(t)
           found.append(lm != nil ? 1 : 0)
@@ -106,9 +118,15 @@ class HybridBoingPose: HybridBoingPoseSpec {
         helpers: 0, helperFrames: 0)
       return AnalyzeResult(
         width: width, height: height, times: times, found: found, landmarks: landmarks,
-        delegate: landmarker.delegate, timing: timing)
+        delegate: held.landmarker!.delegate, timing: timing)
     }
   }
+}
+
+/// Holds a landmarker so that `Prepared.retire` can free it on the loader queue (the last reference).
+private final class Held {
+  var landmarker: VideoLandmarker?
+  init(_ l: VideoLandmarker) { landmarker = l }
 }
 
 /// One pose landmarker loaded ahead of time, on a queue of its own, for the next `analyzeVideo`
@@ -160,6 +178,11 @@ private final class Prepared {
     lock.unlock()
     s.ready.wait()
     return s.landmarker
+  }
+
+  /// Frees a used landmarker on the loader queue, one at a time with loading the next.
+  func retire(_ held: Held) {
+    loader.async { held.landmarker = nil }
   }
 
   /// Loads the next one, if this model is still the prepared one.
