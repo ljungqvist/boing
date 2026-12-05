@@ -353,6 +353,9 @@ export function LiveCamera({ facing, events, onStep, onError, onInfo, controller
         // reach onError and stopped the whole camera. The torch is set by the watchdog above.
         onError={onCameraError}
         resizeMode="cover"
+        // A USB or Mac webcam has no side, so "auto" would not mirror it. Like the front camera it is a selfie view:
+        // preview, recording and analysed frames all mirrored, so the skeleton lines up (as for the front camera).
+        mirrorMode={device.position === "front" || device.position === "back" ? "auto" : "on"}
         // The app is portrait only. With the default ("device") a phone lying on the floor reads as
         // landscape at random: the clips got a ±90° rotation tag and were re-measured sideways.
         orientationSource="interface"
